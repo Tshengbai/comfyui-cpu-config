@@ -89,4 +89,3 @@ comfyui-cpu-config/
 └── patches/
     └── comfy_kitchen_compat.patch     # 兼容补丁
 ```
-<!-- autopush test 112014 -->
