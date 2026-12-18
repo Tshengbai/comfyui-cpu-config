@@ -1,0 +1,2 @@
+# Windows 批处理脚本必须使用 CRLF 换行，跨平台检出时保持
+*.bat text eol=crlf
