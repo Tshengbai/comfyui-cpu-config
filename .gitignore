@@ -1,0 +1,49 @@
+# ===== ComfyUI 大文件与模型（绝不入库） =====
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.onnx
+*.gguf
+*.fp16
+models/
+checkpoints/
+text_encoders/
+
+# ===== Python 虚拟环境与缓存 =====
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# ===== ComfyUI 运行时产物 =====
+input/
+output/
+temp/
+user/
+alembic_db/*.db
+*.db
+
+# ===== 日志 =====
+*.log
+logs/
+
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# ===== 临时文件 =====
+*.tmp
+*.bak
+*.orig
+EOF
