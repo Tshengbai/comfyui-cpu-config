@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "comfyui": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@miller-joe/comfyui-mcp",
+        "--stdio",
+        "--comfyui-url",
+        "http://127.0.0.1:8188"
+      ]
+    }
+  }
+}

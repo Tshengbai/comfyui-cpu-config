@@ -1,0 +1,97 @@
+diff --git a/comfy/ldm/modules/attention.py b/comfy/ldm/modules/attention.py
+index 805924acb..a336e3ef8 100644
+--- a/comfy/ldm/modules/attention.py
++++ b/comfy/ldm/modules/attention.py
+@@ -54,7 +54,27 @@ except ImportError:
+         logging.error(f"\n\nTo use the `--use-flash-attention` feature, the `flash-attn` package must be installed first.\ncommand:\n\t{sys.executable} -m pip install flash-attn")
+         exit(-1)
+ 
+-COMFY_KITCHEN_INT8_ATTENTION_IS_AVAILABLE = comfy_kitchen.int8_attention_is_available()
++COMFY_KITCHEN_INT8_ATTENTION_IS_AVAILABLE = getattr(comfy_kitchen, 'int8_attention_is_available', lambda *a, **k: False)()
++
++def _safe_int8_available(*args, **kwargs):
++    """Safe wrapper: returns False if function not available."""
++    fn = getattr(comfy_kitchen, 'int8_attention_is_available', None)
++    if fn:
++        try:
++            return fn(*args, **kwargs)
++        except Exception:
++            return False
++    return False
++
++def _safe_sol_available(*args, **kwargs):
++    """Safe wrapper: returns False if function not available."""
++    fn = getattr(comfy_kitchen, 'sol_attn_is_available', None)
++    if fn:
++        try:
++            return fn(*args, **kwargs)
++        except Exception:
++            return False
++    return False
+ 
+ REGISTERED_ATTENTION_FUNCTIONS = {}
+ def register_attention_function(name: str, func: Callable):
+@@ -98,13 +118,13 @@ class ComfyAttention(ConfigurableModule):
+             for config in configs:
+                 method = config.get("attention")
+                 if method == "comfy_kitchen_int8":
+-                    if COMFY_KITCHEN_INT8_ATTENTION_IS_AVAILABLE and comfy_kitchen.int8_attention_is_available(model_management.get_torch_device()):
++                    if COMFY_KITCHEN_INT8_ATTENTION_IS_AVAILABLE and _safe_int8_available(model_management.get_torch_device()):
+                         self.function = attention_comfy_kitchen_int8
+                 elif method == "comfy_kitchen_sol":
+-                    if comfy_kitchen.sol_attn_is_available(model_management.get_torch_device()):
++                    if _safe_sol_available(model_management.get_torch_device()):
+                         self.function = functools.partial(attention_comfy_kitchen_sol, tau=config.get("tau", 1.0))
+                 elif method == "comfy_kitchen_spark":
+-                    if comfy_kitchen.sol_attn_is_available(model_management.get_torch_device()):
++                    if _safe_sol_available(model_management.get_torch_device()):
+                         keep_percent = config.get("keep_percent", 20.0)
+                         if not 0 < keep_percent < 100:
+                             raise ValueError("comfy_kitchen_spark keep_percent must be greater than 0 and less than 100")
+diff --git a/comfy/text_encoders/llama.py b/comfy/text_encoders/llama.py
+index 91fd1b549..abb2daeaa 100644
+--- a/comfy/text_encoders/llama.py
++++ b/comfy/text_encoders/llama.py
+@@ -7,7 +7,13 @@ import math
+ from tqdm import tqdm
+ import comfy.utils
+ import comfy_kitchen
+-from comfy_kitchen.int8_decode import Int8DecodeCache
++
++# Guard: older versions of comfy_kitchen may not have int8_decode module
++try:
++    from comfy_kitchen.int8_decode import Int8DecodeCache
++except (ImportError, ModuleNotFoundError):
++    class Int8DecodeCache:
++        pass
+ 
+ from comfy.ldm.modules.attention import optimized_attention_for_device
+ import comfy.model_management
+@@ -20,7 +26,7 @@ from . import qwen_vl
+ from .token_stream import report_generated_tokens
+ 
+ # widest speculative verify (draft chain or tree rows) the decode caches serve in one step
+-SPEC_ROWS = comfy_kitchen.gated_delta_slot_max
++SPEC_ROWS = getattr(comfy_kitchen, 'gated_delta_slot_max', 1)
+ 
+ 
+ def get_graph_owner(module, graph_owners):
+diff --git a/comfy/text_encoders/qwen35.py b/comfy/text_encoders/qwen35.py
+index a5bb0b5b2..fc01db513 100644
+--- a/comfy/text_encoders/qwen35.py
++++ b/comfy/text_encoders/qwen35.py
+@@ -14,7 +14,13 @@ import comfy.model_management
+ import comfy.model_prefetch
+ import comfy.ops
+ import comfy_kitchen
+-from comfy_kitchen.int8_decode import is_available as int8_decode_is_available
++
++# Guard: older versions of comfy_kitchen may not have int8_decode module
++try:
++    from comfy_kitchen.int8_decode import is_available as int8_decode_is_available
++except (ImportError, ModuleNotFoundError):
++    def int8_decode_is_available(*a, **k):
++        return False
+ from comfy.quant_ops import QuantizedTensor
+ from comfy.ldm.modules.attention import AttentionTensorContainer, ComfyAttention, optimized_attention_for_device
+ from comfy import sd1_clip
