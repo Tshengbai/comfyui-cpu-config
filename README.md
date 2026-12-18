@@ -1,5 +1,7 @@
 # ComfyUI 纯 CPU 环境配置（Windows）
 
+![配置仓库自动检查](https://github.com/Tshengbai/comfyui-cpu-config/actions/workflows/validate.yml/badge.svg)
+
 在无独立显卡的 Windows 机器上跑通 ComfyUI v0.49.0 的完整配置记录：依赖版本选型、`comfy_kitchen` 兼容补丁、启动脚本、MCP 接入，以及一路踩坑的成因与解法。
 
 > 目标：让没有 NVIDIA GPU 的 Windows 机器也能稳定启动 ComfyUI 并用 SDXL 生图。

@@ -1,0 +1,99 @@
+name: 配置仓库自动检查
+
+# 每次推送到 main、提 PR 时自动跑；也可在 Actions 页面手动触发
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: 校验配置文件
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 1/6 必需文件齐全且非空
+        run: |
+          set -e
+          for f in README.md start.bat mcp-config.json .gitignore; do
+            [ -s "$f" ] || { echo "::error::缺少或空文件: $f"; exit 1; }
+            echo "OK  $f"
+          done
+          if ! ls patches/*.patch >/dev/null 2>&1; then
+            echo "::error::patches/ 下没有 .patch 文件"; exit 1
+          fi
+          echo "OK  patches/*.patch"
+
+      - name: 2/6 校验 mcp-config.json 语法与结构
+        run: |
+          python3 -m json.tool mcp-config.json > /dev/null
+          python3 - <<'PY'
+          import json
+          cfg = json.load(open('mcp-config.json', encoding='utf-8'))
+          servers = cfg.get('mcpServers')
+          assert isinstance(servers, dict) and servers, 'mcpServers 缺失或为空'
+          c = servers.get('comfyui')
+          assert c, '缺少 comfyui 服务配置'
+          assert c.get('command') == 'npx', 'command 应为 npx'
+          args = c.get('args') or []
+          assert '--comfyui-url' in args, '缺少 --comfyui-url 参数'
+          assert 'http://127.0.0.1:8188' in args, 'ComfyUI 地址应为 127.0.0.1:8188'
+          print('OK  MCP 配置结构正确')
+          PY
+
+      - name: 3/6 校验 patch 文件格式
+        run: |
+          set -e
+          for p in patches/*.patch; do
+            grep -q '^diff --git ' "$p" || { echo "::error::$p 缺少 diff --git 头"; exit 1; }
+            grep -q '^--- ' "$p" || { echo "::error::$p 缺少 --- 头"; exit 1; }
+            grep -q '^+++ ' "$p" || { echo "::error::$p 缺少 +++ 头"; exit 1; }
+            # --numstat 只解析补丁文本，不需要目标源码存在
+            git apply --numstat "$p" > /dev/null 2>&1 \
+              || echo "::warning::$p 无法用 git apply --numstat 解析，请人工确认"
+            echo "OK  $p 结构有效"
+          done
+
+      - name: 4/6 校验 README 内容与编码
+        run: |
+          python3 - <<'PY'
+          import re
+          text = open('README.md', encoding='utf-8').read()
+          assert text.lstrip().startswith('# '), 'README 应以一级标题开头'
+          # 此前曾在 README 中误混入韩文字符，这里防止再次发生
+          hangul = re.findall(r'[\uac00-\ud7af]', text)
+          assert not hangul, 'README 混入韩文字符: ' + ''.join(sorted(set(hangul)))
+          for kw in ('--cpu', 'comfy_kitchen', '8188'):
+            assert kw in text, 'README 缺少关键内容: ' + kw
+          print('OK  README 结构与关键内容完整')
+          PY
+
+      - name: 5/6 校验 start.bat 启动脚本
+        run: |
+          python3 - <<'PY'
+          raw = open('start.bat', 'rb').read()
+          assert raw.strip(), 'start.bat 为空'
+          text = raw.decode('utf-8', errors='ignore')
+          assert 'main.py' in text, 'start.bat 缺少 main.py 启动命令'
+          assert '--cpu' in text, 'start.bat 缺少 --cpu 参数'
+          assert b'\r\n' in raw, 'start.bat 应使用 CRLF 换行（Windows 批处理兼容）'
+          print('OK  start.bat 内容有效（CRLF 换行）')
+          PY
+
+      - name: 6/6 校验 .gitignore 关键排除规则
+        run: |
+          set -e
+          for pat in '*.safetensors' 'venv/' '*.log'; do
+            grep -qF "$pat" .gitignore || { echo "::error::.gitignore 缺少规则: $pat"; exit 1; }
+          done
+          echo "OK  .gitignore 排除规则有效"
+
+      - name: 检查完成
+        run: echo "全部 6 项检查通过"
